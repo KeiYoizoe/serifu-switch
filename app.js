@@ -4,6 +4,7 @@
   const element = (id) => document.getElementById(id);
   const screens = [element("setup-screen"), element("challenge-screen"), element("results-screen")];
   const form = element("settings-form");
+  const oneByOneToggle = element("one-by-one-mode");
   const secondsInput = element("time-limit");
   const countInput = element("question-count");
   const startButton = element("start-button");
@@ -14,6 +15,14 @@
   const retryButton = element("retry-load");
   const historyScroll = element("history-scroll");
   const soundToggle = element("sound-enabled");
+  const questionNumberToggle = element("question-number-visible");
+  const questionCounter = element("question-counter");
+  const challengeMeta = element("challenge-meta");
+  const totalQuestionsPart = element("total-questions-part");
+  const countdown = element("countdown");
+  const manualActions = element("manual-actions");
+  const nextButton = element("next-button");
+  const stopButton = element("stop-button");
   const switchSound = element("switch-sound");
   const soundNotice = element("sound-notice");
   const categoryError = element("category-error");
@@ -80,6 +89,7 @@
     const seconds = readInteger(secondsInput);
     const count = readInteger(countInput);
     return {
+      oneByOne: oneByOneToggle.checked,
       seconds: seconds.value,
       count: count.value,
       validSeconds: seconds.valid,
@@ -95,6 +105,13 @@
   }
 
   function renderSettingsValidation({ validSeconds, validCount }) {
+    if (oneByOneToggle.checked) {
+      formError.hidden = true;
+      formError.textContent = "";
+      secondsInput.removeAttribute("aria-invalid");
+      countInput.removeAttribute("aria-invalid");
+      return true;
+    }
     const valid = validSeconds && validCount;
     formError.hidden = valid;
     formError.textContent = valid ? "" : "制限時間は1〜120秒、出題回数は1〜100回の整数で入力してください。";
@@ -107,9 +124,24 @@
 
   function updateEstimate() {
     const settings = getSettings();
-    const { seconds, count, validSeconds, validCount } = settings;
-    element("duration-summary").textContent = validSeconds && validCount ? `約${formatDuration(seconds * count)}` : "—";
+    const { oneByOne, seconds, count, validSeconds, validCount } = settings;
+    element("duration-summary").textContent = oneByOne
+      ? "手動で切り替え"
+      : (validSeconds && validCount ? `約${formatDuration(seconds * count)}` : "—");
     if (!formError.hidden) renderSettingsValidation(settings);
+  }
+
+  function updateModeSettings() {
+    const oneByOne = oneByOneToggle.checked;
+    secondsInput.disabled = oneByOne;
+    countInput.disabled = oneByOne;
+    element("duration-summary-label").textContent = oneByOne ? "お題の切り替え" : "チャレンジ時間の目安";
+    element("start-button-label").textContent = oneByOne ? "一問一答をはじめる" : "チャレンジをはじめる";
+    element("background-note").textContent = oneByOne
+      ? "お題は「次のお題」を押すまで切り替わりません。"
+      : "タブを離れても、チャレンジの時間は進みます。";
+    if (oneByOne) renderSettingsValidation(getSettings());
+    updateEstimate();
   }
 
   async function readItems(file, signal) {
@@ -244,10 +276,12 @@
     const finished = session;
     session = null;
     renderHistory(finished.history);
-    element("result-summary").textContent = stopped
-      ? `${finished.count}問中${finished.history.length}問で途中終了しました。ここまでのお題を振り返ろう。`
-      : `${finished.count}問のチャレンジ完了。あなたのお気に入りの組み合わせは？`;
-    element("timing-note").hidden = !finished.caughtUp;
+    element("result-summary").textContent = finished.mode === "manual"
+      ? `一問一答モードを終了しました。${finished.history.length}問のお題を振り返ろう。`
+      : (stopped
+        ? `${finished.count}問中${finished.history.length}問で途中終了しました。ここまでのお題を振り返ろう。`
+        : `${finished.count}問のチャレンジ完了。あなたのお気に入りの組み合わせは？`);
+    element("timing-note").hidden = finished.mode === "manual" || !finished.caughtUp;
     showScreen("results-screen", "results-title");
     historyScroll.scrollTop = 0;
   }
@@ -291,23 +325,47 @@
     event.preventDefault();
     if (session || directions.length === 0 || lines.length === 0) return;
     const settings = getSettings();
-    const { seconds, count, validSeconds } = settings;
+    const { oneByOne, seconds, count, validSeconds } = settings;
     if (!renderSettingsValidation(settings)) {
       (validSeconds ? countInput : secondsInput).focus();
       return;
     }
-    session = { duration: seconds * 1000, count, startedAt: performance.now(), history: [], caughtUp: false };
-    element("total-questions").textContent = count;
-    progress.setAttribute("aria-valuemax", seconds);
+    session = oneByOne
+      ? { mode: "manual", history: [], caughtUp: false }
+      : { mode: "timed", duration: seconds * 1000, count, startedAt: performance.now(), history: [], caughtUp: false };
+    questionCounter.hidden = !questionNumberToggle.checked;
+    challengeMeta.hidden = oneByOne && questionCounter.hidden;
+    totalQuestionsPart.hidden = oneByOne;
+    countdown.hidden = oneByOne;
+    progress.hidden = oneByOne;
+    manualActions.hidden = !oneByOne;
+    stopButton.textContent = oneByOne ? "終了" : "途中終了";
+    element("challenge-hint").textContent = oneByOne
+      ? "演じ終えたら「次のお題」へ。好きなだけ続けられます。"
+      : "時間が来たら、次のお題へ。自由に演じてみよう。";
+    if (!oneByOne) {
+      element("total-questions").textContent = count;
+      progress.setAttribute("aria-valuemax", seconds);
+    }
     addPrompt();
     renderPrompt();
     showScreen("challenge-screen", "challenge-title");
     playSwitchSound();
-    tick();
+    if (!oneByOne) tick();
   });
 
-  element("stop-button").addEventListener("click", () => {
+  nextButton.addEventListener("click", () => {
+    if (!session || session.mode !== "manual") return;
+    addPrompt();
+    renderPrompt();
+    playSwitchSound();
+  });
+  stopButton.addEventListener("click", () => {
     if (!session) return;
+    if (session.mode === "manual") {
+      finishChallenge(false);
+      return;
+    }
     const { added, complete } = advanceSession(performance.now());
     // 終了直前に補完したお題は画面に描画されないため、履歴に注記する。
     if (added > 0) session.caughtUp = true;
@@ -319,6 +377,7 @@
   });
   retryButton.addEventListener("click", loadData);
   DATA_FILES.forEach((entry) => entry.input.addEventListener("change", applyCategories));
+  oneByOneToggle.addEventListener("change", updateModeSettings);
   secondsInput.addEventListener("input", updateEstimate);
   countInput.addEventListener("input", updateEstimate);
   soundToggle.addEventListener("change", () => {
@@ -329,11 +388,11 @@
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") {
       stopSound();
-    } else if (session) {
+    } else if (session?.mode === "timed") {
       stopTimer();
       tick(true);
     }
   });
-  updateEstimate();
+  updateModeSettings();
   loadData();
 })();

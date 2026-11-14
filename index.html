@@ -48,6 +48,16 @@
           <div class="settings-panel">
             <h2 class="panel-heading">チャレンジを設定</h2>
             <form id="settings-form" novalidate>
+              <label class="switch-setting mode-setting" for="one-by-one-mode">
+                <span class="switch-copy">
+                  <span id="one-by-one-mode-label" class="switch-label">一問一答モード</span>
+                  <span id="one-by-one-mode-help" class="switch-help">時間・回数なしで、手動で進行</span>
+                </span>
+                <span class="switch-toggle">
+                  <input id="one-by-one-mode" name="oneByOneMode" type="checkbox" role="switch" aria-labelledby="one-by-one-mode-label" aria-describedby="one-by-one-mode-help" aria-controls="time-limit question-count">
+                  <span class="switch-track" aria-hidden="true"><span class="switch-off">OFF</span><span class="switch-on">ON</span></span>
+                </span>
+              </label>
               <div class="settings-fields">
                 <div class="field">
                   <label for="time-limit">1セリフの制限時間</label>
@@ -103,25 +113,37 @@
                 </fieldset>
                 <p id="category-error" class="error-message category-error" role="alert" hidden></p>
               </div>
-              <label class="sound-setting" for="sound-enabled">
-                <span class="sound-copy">
-                  <span id="sound-label" class="sound-label">効果音</span>
-                  <span id="sound-help" class="sound-help">お題の切り替わりを音でお知らせ</span>
-                </span>
-                <span class="sound-toggle">
-                  <input id="sound-enabled" name="sound" type="checkbox" role="switch" aria-labelledby="sound-label" aria-describedby="sound-help">
-                  <span class="sound-track" aria-hidden="true"><span class="sound-off">OFF</span><span class="sound-on">ON</span></span>
-                </span>
-              </label>
-              <p class="duration-summary">チャレンジ時間の目安 <strong id="duration-summary">約50秒</strong></p>
+              <div class="switch-settings">
+                <label class="switch-setting" for="sound-enabled">
+                  <span class="switch-copy">
+                    <span id="sound-label" class="switch-label">効果音</span>
+                    <span id="sound-help" class="switch-help">お題の切り替わりを音でお知らせ</span>
+                  </span>
+                  <span class="switch-toggle">
+                    <input id="sound-enabled" name="sound" type="checkbox" role="switch" aria-labelledby="sound-label" aria-describedby="sound-help">
+                    <span class="switch-track" aria-hidden="true"><span class="switch-off">OFF</span><span class="switch-on">ON</span></span>
+                  </span>
+                </label>
+                <label class="switch-setting" for="question-number-visible">
+                  <span class="switch-copy">
+                    <span id="question-number-visible-label" class="switch-label">出題番号</span>
+                    <span id="question-number-visible-help" class="switch-help">チャレンジ中に何問目かを表示</span>
+                  </span>
+                  <span class="switch-toggle">
+                    <input id="question-number-visible" name="questionNumberVisible" type="checkbox" role="switch" aria-labelledby="question-number-visible-label" aria-describedby="question-number-visible-help" checked>
+                    <span class="switch-track" aria-hidden="true"><span class="switch-off">OFF</span><span class="switch-on">ON</span></span>
+                  </span>
+                </label>
+              </div>
+              <p class="duration-summary"><span id="duration-summary-label">チャレンジ時間の目安</span><strong id="duration-summary">約50秒</strong></p>
               <p id="form-error" class="error-message" role="alert" hidden></p>
               <div id="data-error" class="data-error" role="alert" hidden>
                 <p id="data-error-message"></p>
                 <button id="retry-load" class="text-button" type="button">もう一度読み込む <span aria-hidden="true">↻</span></button>
               </div>
-              <button id="start-button" class="button button-primary start-button" type="submit" disabled><span>チャレンジをはじめる</span><span aria-hidden="true">→</span></button>
+              <button id="start-button" class="button button-primary start-button" type="submit" disabled><span id="start-button-label">チャレンジをはじめる</span><span aria-hidden="true">→</span></button>
               <p id="data-status" class="data-status" role="status">お題を読み込んでいます…</p>
-              <p class="background-note">タブを離れても、チャレンジの時間は進みます。</p>
+              <p id="background-note" class="background-note">タブを離れても、チャレンジの時間は進みます。</p>
             </form>
           </div>
         </div>
@@ -136,9 +158,9 @@
           <button id="stop-button" class="button button-secondary" type="button">途中終了</button>
         </div>
         <div class="challenge-board">
-          <div class="challenge-meta">
-            <p class="question-counter">お題 <strong id="question-number">1</strong><span>/ <span id="total-questions">10</span></span></p>
-            <p class="countdown">残り <strong id="time-remaining" role="timer" aria-live="off">5</strong> 秒</p>
+          <div id="challenge-meta" class="challenge-meta">
+            <p id="question-counter" class="question-counter">お題 <strong id="question-number">1</strong><span id="total-questions-part">/ <span id="total-questions">10</span></span></p>
+            <p id="countdown" class="countdown">残り <strong id="time-remaining" role="timer" aria-live="off">5</strong> 秒</p>
           </div>
           <div id="time-progress" class="time-progress" role="progressbar" aria-label="このお題の残り時間" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5">
             <div id="time-progress-fill"></div>
@@ -154,8 +176,11 @@
               <p id="current-line"></p>
             </div>
           </div>
+          <div id="manual-actions" class="manual-actions" hidden>
+            <button id="next-button" class="button button-primary next-button" type="button"><span>次のお題</span><span aria-hidden="true">→</span></button>
+          </div>
         </div>
-        <p class="challenge-hint">時間が来たら、次のお題へ。自由に演じてみよう。</p>
+        <p id="challenge-hint" class="challenge-hint">時間が来たら、次のお題へ。自由に演じてみよう。</p>
       </section>
 
       <section id="results-screen" class="screen results-screen" aria-labelledby="results-title" hidden>
