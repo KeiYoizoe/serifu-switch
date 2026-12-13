@@ -62,6 +62,11 @@ h1 { font-size: clamp(30px, 3.4vw, 44px); line-height: 1.55; letter-spacing: .03
 .speech-tail { position: absolute; bottom: -18px; left: 36px; width: 28px; height: 20px; color: var(--pink); }
 .preview-caption { text-align: center; font-size: 12px; color: var(--muted); line-height: 1.8; margin-top: 28px; }
 .settings-panel { padding: 29px 32px 22px; border: 1px solid var(--border); background: #fffefa; border-radius: 24px; box-shadow: 0 8px 0 #f1e9dc; }
+.url-generator { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--border); }
+.sub-panel-heading { margin: 0 0 7px; font-size: 1rem; }
+.url-pairs-input { display: block; width: 100%; min-height: 116px; margin-top: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; resize: vertical; }
+.url-generator-actions { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.generated-url { display: block; max-height: 76px; margin-top: 12px; overflow: auto; color: var(--muted); font-size: .78rem; line-height: 1.5; overflow-wrap: anywhere; }
 .panel-heading { margin-bottom: 24px; }
 h2 { font-size: 18px; letter-spacing: .02em; }
 .mode-setting { margin-bottom: 20px; background: #f4faf9; }

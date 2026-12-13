@@ -76,7 +76,7 @@
                   <p id="count-help" class="field-help">1〜100回</p>
                 </div>
               </div>
-              <div class="category-settings">
+              <div id="category-settings" class="category-settings">
                 <fieldset class="category-group">
                   <legend>演技指示</legend>
                   <div class="category-options">
@@ -145,6 +145,17 @@
               <p id="data-status" class="data-status" role="status">お題を読み込んでいます…</p>
               <p id="background-note" class="background-note">タブを離れても、チャレンジの時間は進みます。</p>
             </form>
+            <section class="url-generator" aria-labelledby="url-generator-title">
+              <h2 id="url-generator-title" class="sub-panel-heading">指定お題作成</h2>
+              <p class="field-help">1〜10問。1行ごとに「演技指示｜セリフ」の形式で入力できます。</p>
+              <textarea id="url-pairs-input" class="url-pairs-input" rows="5" placeholder="怒りながら｜こっち見て&#10;ささやいて｜好きだよ"></textarea>
+              <div class="url-generator-actions">
+                <button id="generate-url-button" class="button button-secondary" type="button">URLを生成</button>
+                <button id="copy-url-button" class="text-button" type="button" hidden>コピー</button>
+              </div>
+              <output id="generated-url" class="generated-url" aria-live="polite"></output>
+              <p id="url-generator-error" class="error-message" role="alert" hidden></p>
+            </section>
           </div>
         </div>
       </section>

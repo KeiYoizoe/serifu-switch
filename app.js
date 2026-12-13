@@ -26,6 +26,11 @@
   const switchSound = element("switch-sound");
   const soundNotice = element("sound-notice");
   const categoryError = element("category-error");
+  const urlPairsInput = element("url-pairs-input");
+  const generateUrlButton = element("generate-url-button");
+  const copyUrlButton = element("copy-url-button");
+  const generatedUrl = element("generated-url");
+  const urlGeneratorError = element("url-generator-error");
   const DATA_TYPES = ["directions", "lines"];
   const CATEGORIES = ["male", "female", "common"];
   const DATA_FILES = DATA_TYPES.flatMap((type) =>
@@ -44,6 +49,37 @@
   let session = null;
   let timerId = null;
   let soundAttempt = 0;
+  let customPairs = null;
+  let customUrl = "";
+
+  function parseCustomPairs() {
+    const raw = new URLSearchParams(window.location.search).get("pairs");
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      const pairs = Array.isArray(parsed) ? parsed : parsed.items;
+      if (!Array.isArray(pairs)) return null;
+      return pairs.map((pair) => ({
+        direction: typeof pair.direction === "string" ? pair.direction : pair.direction?.text,
+        line: typeof pair.line === "string" ? pair.line : pair.line?.text,
+      })).filter((pair) => pair.direction?.trim() && pair.line?.trim())
+        .slice(0, 10)
+        .map((pair) => ({ direction: pair.direction.trim(), line: pair.line.trim() }));
+    } catch {
+      return null;
+    }
+  }
+
+  function applyCustomMode() {
+    if (!customPairs) return false;
+    element("category-settings").hidden = true;
+    element("data-error").hidden = true;
+    countInput.value = customPairs.length;
+    countInput.disabled = true;
+    element("data-status").textContent = `URLで指定された${customPairs.length}問を読み込みました`;
+    startButton.disabled = customPairs.length === 0 || directions.length === 0 || lines.length === 0;
+    return true;
+  }
 
   function stopSound() {
     soundAttempt += 1;
@@ -134,7 +170,7 @@
   function updateModeSettings() {
     const oneByOne = oneByOneToggle.checked;
     secondsInput.disabled = oneByOne;
-    countInput.disabled = oneByOne;
+    countInput.disabled = oneByOne || Boolean(customPairs);
     element("duration-summary-label").textContent = oneByOne ? "お題の切り替え" : "チャレンジ時間の目安";
     element("start-button-label").textContent = oneByOne ? "一問一答をはじめる" : "チャレンジをはじめる";
     element("background-note").textContent = oneByOne
@@ -169,6 +205,11 @@
     if (!loadedData) return;
     directions = selectedItems("directions");
     lines = selectedItems("lines");
+    if (customPairs) {
+      applyCustomMode();
+      renderPreview();
+      return;
+    }
     const selectedBoth = DATA_TYPES.every((type) =>
       DATA_FILES.some((entry) => entry.type === type && entry.input.checked)
     );
@@ -217,6 +258,10 @@
   }
 
   function pickPrompt(previous = null) {
+    if (customPairs) {
+      const prompt = customPairs[session?.history.length % customPairs.length];
+      return { ...prompt, index: session?.history.length % customPairs.length };
+    }
     const combinations = directions.length * lines.length;
     let index = Math.floor(Math.random() * (combinations - (previous && combinations > 1 ? 1 : 0)));
     // 直前の組み合わせの位置を飛ばし、再抽選の無限ループを避ける。
@@ -240,7 +285,9 @@
   }
 
   function addPrompt() {
-    session.history.push(pickPrompt(session.history.at(-1)));
+    session.history.push(customPairs
+      ? pickPrompt()
+      : pickPrompt(session.history.at(-1)));
   }
 
   function renderPrompt() {
@@ -323,16 +370,16 @@
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (session || directions.length === 0 || lines.length === 0) return;
+    if (session || (!customPairs && (directions.length === 0 || lines.length === 0))) return;
     const settings = getSettings();
     const { oneByOne, seconds, count, validSeconds } = settings;
-    if (!renderSettingsValidation(settings)) {
+    if (!customPairs && !renderSettingsValidation(settings)) {
       (validSeconds ? countInput : secondsInput).focus();
       return;
     }
     session = oneByOne
       ? { mode: "manual", history: [], caughtUp: false }
-      : { mode: "timed", duration: seconds * 1000, count, startedAt: performance.now(), history: [], caughtUp: false };
+      : { mode: "timed", duration: seconds * 1000, count: customPairs ? customPairs.length : count, startedAt: performance.now(), history: [], caughtUp: false };
     questionCounter.hidden = !questionNumberToggle.checked;
     challengeMeta.hidden = oneByOne && questionCounter.hidden;
     totalQuestionsPart.hidden = oneByOne;
@@ -344,7 +391,7 @@
       ? "演じ終えたら「次のお題」へ。好きなだけ続けられます。"
       : "時間が来たら、次のお題へ。自由に演じてみよう。";
     if (!oneByOne) {
-      element("total-questions").textContent = count;
+      element("total-questions").textContent = session.count;
       progress.setAttribute("aria-valuemax", seconds);
     }
     addPrompt();
@@ -393,6 +440,42 @@
       tick(true);
     }
   });
+  function buildUrl() {
+    const pairs = urlPairsInput.value.split(/\r?\n/).map((row) => {
+      const [direction, ...lineParts] = row.split(/[｜|]/);
+      return { direction: direction?.trim(), line: lineParts.join("|").trim() };
+    }).filter((pair) => pair.direction && pair.line).slice(0, 10);
+    if (pairs.length < 1 || pairs.length > 10) {
+      urlGeneratorError.textContent = "有効なお題を1〜10問入力してください。各行は「演技指示｜セリフ」です。";
+      urlGeneratorError.hidden = false;
+      return;
+    }
+    const url = new URL(window.location.href);
+    url.search = "";
+    url.searchParams.set("pairs", JSON.stringify(pairs));
+    customUrl = url.toString();
+    generatedUrl.value = customUrl;
+    generatedUrl.textContent = customUrl;
+    copyUrlButton.hidden = false;
+    urlGeneratorError.hidden = true;
+  }
+  generateUrlButton.addEventListener("click", buildUrl);
+  copyUrlButton.addEventListener("click", async () => {
+    if (!customUrl) return;
+    try {
+      await navigator.clipboard.writeText(customUrl);
+      copyUrlButton.textContent = "コピーしました";
+    } catch {
+      urlGeneratorError.textContent = "コピーできませんでした。URLを選択してコピーしてください。";
+      urlGeneratorError.hidden = false;
+    }
+  });
+  customPairs = parseCustomPairs();
+  if (customPairs) {
+    applyCustomMode();
+    element("url-generator-title").textContent = "指定お題作成";
+    urlPairsInput.value = customPairs.map((pair) => `${pair.direction}｜${pair.line}`).join("\n");
+  }
   updateModeSettings();
-  loadData();
+  customPairs ? (applyCustomMode(), loadData()) : loadData();
 })();
