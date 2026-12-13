@@ -74,6 +74,8 @@
     if (!customPairs) return false;
     element("category-settings").hidden = true;
     element("data-error").hidden = true;
+    oneByOneToggle.checked = false;
+    oneByOneToggle.disabled = true;
     countInput.value = customPairs.length;
     countInput.disabled = true;
     element("data-status").textContent = `URLで指定された${customPairs.length}問を読み込みました`;
@@ -258,7 +260,7 @@
   }
 
   function pickPrompt(previous = null) {
-    if (customPairs) {
+    if (customPairs && session) {
       const prompt = customPairs[session?.history.length % customPairs.length];
       return { ...prompt, index: session?.history.length % customPairs.length };
     }
@@ -456,6 +458,7 @@
     customUrl = url.toString();
     generatedUrl.value = customUrl;
     generatedUrl.textContent = customUrl;
+    copyUrlButton.textContent = "コピー";
     copyUrlButton.hidden = false;
     urlGeneratorError.hidden = true;
   }
@@ -474,7 +477,6 @@
   if (customPairs) {
     applyCustomMode();
     element("url-generator-title").textContent = "指定お題作成";
-    urlPairsInput.value = customPairs.map((pair) => `${pair.direction}｜${pair.line}`).join("\n");
   }
   updateModeSettings();
   customPairs ? (applyCustomMode(), loadData()) : loadData();
