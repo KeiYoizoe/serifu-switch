@@ -53,7 +53,10 @@
   let customUrl = "";
 
   function parseCustomPairs() {
-    const raw = new URLSearchParams(window.location.search).get("pairs");
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const raw = fragment.has("pairs")
+      ? fragment.get("pairs")
+      : new URLSearchParams(window.location.search).get("pairs");
     if (!raw) return null;
     try {
       const parsed = JSON.parse(raw);
@@ -454,7 +457,7 @@
     }
     const url = new URL(window.location.href);
     url.search = "";
-    url.searchParams.set("pairs", JSON.stringify(pairs));
+    url.hash = new URLSearchParams({ pairs: JSON.stringify(pairs) }).toString();
     customUrl = url.toString();
     generatedUrl.value = customUrl;
     generatedUrl.textContent = customUrl;
