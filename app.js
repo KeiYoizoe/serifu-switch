@@ -40,6 +40,7 @@
       input: element(`${type}-${category}`),
     }))
   );
+  const MAX_CUSTOM_PAIRS = 20;
   const DATA_TIMEOUT_MS = 10000;
   const TIMER_INTERVAL_MS = 50;
   let directions = [];
@@ -66,7 +67,7 @@
         direction: typeof pair.direction === "string" ? pair.direction : pair.direction?.text,
         line: typeof pair.line === "string" ? pair.line : pair.line?.text,
       })).filter((pair) => pair.direction?.trim() && pair.line?.trim())
-        .slice(0, 10)
+        .slice(0, MAX_CUSTOM_PAIRS)
         .map((pair) => ({ direction: pair.direction.trim(), line: pair.line.trim() }));
     } catch {
       return null;
@@ -449,9 +450,9 @@
     const pairs = urlPairsInput.value.split(/\r?\n/).map((row) => {
       const [direction, ...lineParts] = row.split(/[｜|]/);
       return { direction: direction?.trim(), line: lineParts.join("|").trim() };
-    }).filter((pair) => pair.direction && pair.line).slice(0, 10);
-    if (pairs.length < 1 || pairs.length > 10) {
-      urlGeneratorError.textContent = "有効なお題を1〜10問入力してください。各行は「演技指示｜セリフ」です。";
+    }).filter((pair) => pair.direction && pair.line).slice(0, MAX_CUSTOM_PAIRS);
+    if (pairs.length < 1 || pairs.length > MAX_CUSTOM_PAIRS) {
+      urlGeneratorError.textContent = `有効なお題を1〜${MAX_CUSTOM_PAIRS}問入力してください。各行は「演技指示｜セリフ」です。`;
       urlGeneratorError.hidden = false;
       return;
     }
